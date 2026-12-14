@@ -1,0 +1,32 @@
+{
+    "name": "tronwallet-adapter-demos",
+    "description": "Demo applications for tronwallet-adapter",
+    "private": true,
+    "license": "MIT",
+    "engines": {
+        "node": "24.24.0",
+        "pnpm": "11.21.0"
+    },
+    "packageManager": "pnpm@11.21.0",
+    "scripts": {
+        "dev": "pnpm run --filter dev-demo dev",
+        "example": "pnpm run --filter react-ui-vite dev",
+        "build": "pnpm --parallel --workspace-concurrency=1 --recursive run build",
+        "lint": "eslint .",
+        "lint:fix": "eslint --fix ."
+    },
+    "devDependencies": {
+        "@eslint/js": "10.0.1",
+        "eslint": "9.39.4",
+        "eslint-config-prettier": "10.1.8",
+        "eslint-plugin-prettier": "5.5.5",
+        "eslint-plugin-react": "7.37.5",
+        "eslint-plugin-react-hooks": "7.0.1",
+        "eslint-plugin-vue": "10.8.0",
+        "globals": "17.4.0",
+        "prettier": "2.7.1",
+        "typescript": "5.5.4",
+        "typescript-eslint": "8.57.0",
+        "vue-eslint-parser": "10.4.0"
+    }
+}

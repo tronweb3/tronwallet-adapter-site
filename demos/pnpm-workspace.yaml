@@ -1,0 +1,45 @@
+packages:
+    - 'dev-demo'
+    - 'cdn-demo'
+    - 'react-ui/*'
+    - 'vue-ui/*'
+strictPeerDependencies: false
+allowBuilds:
+    '@reown/appkit': true
+    bufferutil: true
+    core-js: true
+    esbuild: true
+    keccak: true
+    sharp: true
+    utf-8-validate: true
+overrides:
+    # Security pins, copied from the pnpm-workspace.yaml of tronwallet-adapter
+    minimatch: '10.2.6'
+    postcss: '8.5.23'
+    'ws@>=8.0.0 <8.21.0': '8.21.0'
+    'serialize-javascript@<7.1.3': '7.1.3'
+    'vite@>=6.0.0 <6.4.4': '6.4.4'
+    'follow-redirects@>=1.16.0 <1.16.2': '1.16.2'
+    'browserslist': '4.28.7'
+    tinypool: '^2.2.0'
+    undici: '^7.30.1'
+    sharp: '^0.35.5'
+    'js-yaml@<4.0.0': '3.15.2'
+    'js-yaml@>=4.0.0 <5.0.0': '^4.3.2'
+    fast-uri: '^3.1.9'
+    brace-expansion: '^5.0.12'
+    axios: '^1.20.0'
+    source-map-js: '^1.2.2'
+    'micromatch@<4.0.8': '4.0.8'
+    'yaml@>=2.0.0 <2.8.3': '2.8.3'
+    'qs@<6.16.1': '6.16.2'
+    '@humanfs/node@<0.16.8': '0.16.8'
+    'fflate@<0.8.3': '0.8.3'
+    'postcss-selector-parser@>=7.0.0 <7.1.6': '7.1.6'
+    'fast-copy@>=3.0.0 <3.1.0': '3.1.0'
+    'pbkdf2@<3.1.7': '3.1.7'
+    'uuid@<11.1.1': '11.1.1'
+    'unstorage@>=1.9.0 <1.17.6': '1.17.6'
+    '@babel/cli>chokidar': '4.0.3'
+    'zod@<4.6.6': '4.6.6'
+    '@babel/core@>=7.0.0 <7.29.6': '7.29.6'

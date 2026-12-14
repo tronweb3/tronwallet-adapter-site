@@ -1,0 +1,11 @@
+node_modules
+dist
+.next
+next-env.d.ts
+.env
+.DS_Store
+*.log
+*.tsbuildinfo
+# Local mock security config files for dev-demo (create your own, see dev-demo/README.md)
+dev-demo/mock-security-config.json
+dev-demo/mock-security-config-partial.json
