@@ -1,4 +1,9 @@
 import { TronWeb } from 'tronweb';
+import { CHAIN_ID } from './config';
+
+// Mainnet can only be enabled in development builds, so a production build never ships mainnet actions,
+// even when it is built from a machine whose .env sets VITE_ENABLE_MAINNET=true.
+export const ALLOW_MAINNET = import.meta.env.DEV && import.meta.env.VITE_ENABLE_MAINNET === 'true';
 
 export const TRONWEB_NETWORKS = {
   Mainnet: 'https://api.trongrid.io',
@@ -8,12 +13,20 @@ export const TRONWEB_NETWORKS = {
 
 export type TronWebNetwork = keyof typeof TRONWEB_NETWORKS;
 
+export const TRONWEB_NETWORK_CHAIN_IDS: Record<TronWebNetwork, string> = {
+  Mainnet: CHAIN_ID.Mainnet,
+  Nile: CHAIN_ID.Nile,
+  Shasta: CHAIN_ID.Shasta,
+};
+
+export const AVAILABLE_TRONWEB_NETWORKS: TronWebNetwork[] = ALLOW_MAINNET ? ['Nile', 'Shasta', 'Mainnet'] : ['Nile', 'Shasta'];
+
 const STORAGE_KEY = 'dev-demo:tronweb-network';
 
 function loadNetwork(): TronWebNetwork {
   try {
-    const saved = localStorage.getItem(STORAGE_KEY);
-    if (saved && saved in TRONWEB_NETWORKS) return saved as TronWebNetwork;
+    const saved = localStorage.getItem(STORAGE_KEY) as TronWebNetwork | null;
+    if (saved && AVAILABLE_TRONWEB_NETWORKS.includes(saved)) return saved;
   } catch {
     // ignore
   }

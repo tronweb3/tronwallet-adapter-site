@@ -31,8 +31,17 @@ See [`demos/README.md`](./demos/README.md) for every demo and how to run it.
 ## Related
 
 - [tronwallet-adapter](https://github.com/tronweb3/tronwallet-adapter): the adapter packages
+- [SECURITY.md](./SECURITY.md): vulnerability reporting and demo safety guidelines
+- [CONTRIBUTING.md](./CONTRIBUTING.md): local setup and contribution guide
 
+## Deployment Separation
+
+Future website/documentation builds and demo builds should be built and deployed independently so internal QA resources (such as `demos/dev-demo`) are not copied into the public site bundle. When deploying any demo that uses WalletConnect, restrict your project ID using the [Reown domain allowlist](https://docs.reown.com/cloud/relay).
 
 ## License
 
-[MIT](./LICENSE)
+The original source code in this repository is licensed under the [MIT License](./LICENSE).
+
+Third-party dependencies, template icons, trademarks, and any future documentation/brand assets are excluded from the MIT grant and remain subject to their respective licenses. See [`THIRD_PARTY_NOTICES.md`](./THIRD_PARTY_NOTICES.md) for third-party license notices and copies, including:
+
+> Portions © 2025 Reown, Inc. All Rights Reserved ([Reown Community License](./licenses/REOWN-COMMUNITY-LICENSE.md) / [WalletConnect Community License](./licenses/WALLETCONNECT-COMMUNITY-LICENSE.md))

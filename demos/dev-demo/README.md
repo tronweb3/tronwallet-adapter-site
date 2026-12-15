@@ -1,6 +1,11 @@
 # dev-demo
 
-A Vite + React development sandbox for testing and validating features of `tronwallet-adapter` before release. It is **not** a production example — it is designed for internal QA and manual verification.
+A Vite + React development sandbox for testing and validating features of `tronwallet-adapter` before release. It is **not** a production example — it is designed for internal QA and manual verification, and should not be deployed as a public end-user site.
+
+- **Testnets by default**: TRON and EVM actions default to testnets only (always use a dedicated testnet wallet). Set `VITE_ENABLE_MAINNET=true` in `.env` only when local QA explicitly requires mainnet switching or broadcasting. The flag only takes effect on the dev server (`pnpm dev`); production builds (`vite build`) always stay testnet-only.
+- **Ledger EVM signing**: Prefer **Sign Message** / **Sign Typed Data**. Offline transaction signing is always restricted to allowlisted testnets, signs a `0 ETH` self-transfer, and never logs raw signed transactions to the console.
+- **Localhost dev server**: Binds to `127.0.0.1:3003` by default. Run `pnpm dev -- --host` if you need LAN access for mobile testing.
+- **vConsole**: Enabled in development builds only (`import.meta.env.DEV`).
 
 ```bash
 # from demos/
@@ -93,7 +98,7 @@ Configure the `securityOptions` fields in the form on the left. Edits are pushed
 
 ### Local mock config files
 
-The Vite dev server can serve local JSON files so you can test without a remote server. These files are **gitignored** — `pnpm dev` and `pnpm build` will automatically create them as empty files if they do not exist. You can then fill in the content you need.
+The Vite dev server can serve local JSON files so you can test without a remote server. These files are **gitignored** — `pnpm dev` will automatically create them as empty files if they do not exist. You can then fill in the content you need. They are served by the dev server only and are never copied into production `dist/` builds.
 
 The following files are served from `dev-demo/`:
 

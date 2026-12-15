@@ -5,12 +5,22 @@
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>TronWallet Adapter CDN Demo</title>
         <link rel="stylesheet" href="../tron/index.css" />
-        <script type="module">
-            import bufferPolyfill from 'https://cdn.jsdelivr.net/npm/buffer-polyfill@6.0.3/+esm'
-            window.Buffer = bufferPolyfill
+        <script type="importmap">
+            {
+                "imports": {
+                    "vue": "../node_modules/vue/dist/vue.esm-browser.js",
+                    "buffer-polyfill": "https://cdn.jsdelivr.net/npm/buffer-polyfill@6.0.3/dist/buffer.js"
+                },
+                "integrity": {
+                    "https://cdn.jsdelivr.net/npm/buffer-polyfill@6.0.3/dist/buffer.js": "sha384-/imcqET09XMMge+fjZS7Vu/yIVMVkK0nGTScafadHooFxIOdV/FUDo19liZ3XxNK"
+                }
+            }
         </script>
-        <script defer src="https://unpkg.com/vue@3.5.42/dist/vue.global.js"></script>
-        <script defer src="https://unpkg.com/tronweb@6.0.4/dist/TronWeb.js"></script>
+        <script type="module">
+            import bufferPolyfill from 'buffer-polyfill';
+            window.Buffer = bufferPolyfill;
+        </script>
+        <script defer src="../node_modules/tronweb/dist/TronWeb.js"></script>
         <script defer src="../node_modules/@tronweb3/tronwallet-adapter-tronlink/lib/umd/index.js"></script>
         <script defer src="../node_modules/@tronweb3/tronwallet-adapter-binance/lib/umd/index.js"></script>
         <script defer src="../node_modules/@tronweb3/tronwallet-adapter-guarda/lib/umd/index.js"></script>
@@ -24,14 +34,6 @@
         <script defer src="../node_modules/@tronweb3/tronwallet-adapter-trust/lib/umd/index.js"></script>
         <script defer src="../node_modules/@tronweb3/tronwallet-adapter-ledger/lib/umd/index.js"></script>
         <script defer src="../node_modules/@tronweb3/tronwallet-adapter-safepal/lib/umd/index.js"></script>
-
-        <script type="importmap">
-            {
-                "imports": {
-                    "vue": "https://unpkg.com/vue@3.5.42/dist/vue.esm-browser.js"
-                }
-            }
-        </script>
     </head>
 
     <body>

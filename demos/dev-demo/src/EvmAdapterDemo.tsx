@@ -8,6 +8,51 @@ import { LedgerEvmAdapter } from '@tronweb3/tronwallet-adapter-ledger-evm';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ethers, keccak256, toUtf8Bytes } from 'ethers';
 
+// Mainnet can only be enabled in development builds, so a production build never ships mainnet actions,
+// even when it is built from a machine whose .env sets VITE_ENABLE_MAINNET=true.
+const ALLOW_MAINNET = import.meta.env.DEV && import.meta.env.VITE_ENABLE_MAINNET === 'true';
+
+const EVM_TESTNET_CHAINS: ReadonlyArray<{ chainId: `0x${string}`; name: string }> = [
+  { chainId: '0xaa36a7', name: 'Ethereum Sepolia' },
+  { chainId: '0x61', name: 'BSC Testnet' },
+  { chainId: '0x405', name: 'BitTorrent Chain Donau' },
+  { chainId: '0x5aff', name: 'Oasis Sapphire Testnet' },
+  { chainId: '0x539', name: 'Localhost Test' },
+];
+
+const EVM_MAINNET_CHAINS: ReadonlyArray<{ chainId: `0x${string}`; name: string }> = [
+  { chainId: '0x1', name: 'Ethereum Mainnet' },
+  { chainId: '0x38', name: 'BSC Mainnet' },
+  { chainId: '0x2105', name: 'Base Mainnet' },
+  { chainId: '0xc7', name: 'BitTorrent Chain Mainnet' },
+  { chainId: '0xa4b1', name: 'Arbitrum One' },
+];
+
+const ALLOWED_TESTNET_CHAIN_IDS = new Set<string>(EVM_TESTNET_CHAINS.map((c) => c.chainId.toLowerCase()));
+const CHAIN_NAMES = new Map<string, string>([...EVM_TESTNET_CHAINS, ...EVM_MAINNET_CHAINS].map((c) => [c.chainId.toLowerCase(), c.name]));
+
+function normalizeChainId(cid: string): string {
+  const trimmed = cid.trim().toLowerCase();
+  if (!trimmed) return '';
+  if (trimmed.startsWith('0x')) {
+    const parsed = Number.parseInt(trimmed, 16);
+    return Number.isNaN(parsed) ? trimmed : `0x${parsed.toString(16)}`;
+  }
+  const parsed = Number(trimmed);
+  return Number.isNaN(parsed) ? trimmed : `0x${parsed.toString(16)}`;
+}
+
+function isAllowedTestnetChain(cid: string): boolean {
+  return ALLOWED_TESTNET_CHAIN_IDS.has(normalizeChainId(cid));
+}
+
+function formatChainLabel(cid: string): string {
+  const normalized = normalizeChainId(cid);
+  if (!normalized) return '—';
+  const name = CHAIN_NAMES.get(normalized);
+  return name ? `${name} (${normalized})` : normalized;
+}
+
 // ─── Shared Styled Components ────────────────────────────────────────────────
 
 const Title = styled(Typography)({
@@ -237,6 +282,11 @@ export const EvmAdapterDemo = memo(function EvmAdapterDemo() {
   return (
     <Box sx={{ paddingTop: '60px', '@media (max-width: 780px)': { paddingTop: '30px' } }}>
       <Title>EVM Wallet Adapter</Title>
+      <Box sx={{ maxWidth: '1200px', margin: '0 auto 12px', px: 1 }}>
+        <Alert severity="warning">
+          Demo environment: always use a dedicated testnet wallet with test funds. On-chain transactions are restricted to allowlisted testnets by default and incur network gas fees.
+        </Alert>
+      </Box>
       <MainContent>
         {/* Left Column: Adapter Info + Connect */}
         <BasicInfoWrap>
@@ -268,23 +318,23 @@ export const EvmAdapterDemo = memo(function EvmAdapterDemo() {
           </InfoCard>
           <InfoCard>
             <Typography sx={{ color: '#333', fontSize: 13, fontWeight: 600 }}>Network</Typography>
-            <Typography sx={{ color: '#555', fontSize: 13 }}>{chainId || '—'}</Typography>
+            <Typography sx={{ color: '#555', fontSize: 13, textAlign: 'right' }}>{formatChainLabel(chainId)}</Typography>
           </InfoCard>
           <ConnectButton onClick={onConnect} disabled={!!account}>
             {account ? 'Connected to Wallet' : 'Connect Wallet'}
           </ConnectButton>
           {isLedgerEvm && (
             <Alert severity="info" sx={{ marginTop: '12px' }}>
-              Ledger EVM adapter supports connect and signing. Sending transaction and contract actions are disabled in this demo.
+              Ledger EVM adapter supports connect and signing. Prefer Sign Message / Sign Typed Data first. Ledger defaults to 0x1 on connect — switch to a testnet before testing transaction signing.
             </Alert>
           )}
         </BasicInfoWrap>
 
         {/* Right Column: Action Cards */}
         <Box sx={{ flex: 1, display: 'flex', flexWrap: 'wrap', gap: '20px' }}>
-          {isLedgerEvm && <SectionLedgerSignTransaction adapter={adapter} connected={!!account} />}
-          <SectionSign adapter={adapter} connected={!!account} supportsSendTransaction={!isLedgerEvm} />
-          <SectionTriggerContract adapter={adapter} connected={!!account} supportsSendTransaction={!isLedgerEvm} />
+          {isLedgerEvm && <SectionLedgerSignTransaction adapter={adapter} connected={!!account} chainId={chainId} />}
+          <SectionSign adapter={adapter} connected={!!account} chainId={chainId} supportsSendTransaction={!isLedgerEvm} />
+          <SectionTriggerContract adapter={adapter} connected={!!account} chainId={chainId} supportsSendTransaction={!isLedgerEvm} />
           <SectionSwitchChain adapter={adapter} connected={!!account} />
         </Box>
       </MainContent>
@@ -294,16 +344,22 @@ export const EvmAdapterDemo = memo(function EvmAdapterDemo() {
 
 // ─── Section: Sign ───────────────────────────────────────────────────────────
 
-const SectionSign = memo(function SectionSign({ adapter, connected, supportsSendTransaction }: { adapter: Adapter; connected: boolean; supportsSendTransaction: boolean }) {
+const SectionSign = memo(function SectionSign({ adapter, connected, chainId, supportsSendTransaction }: { adapter: Adapter; connected: boolean; chainId: string; supportsSendTransaction: boolean }) {
   const [message, setMessage] = useState('Hello, Adapter');
   const [signedMessage, setSignedMessage] = useState('');
   const [receiver, setReceiver] = useState('');
   const [signResult, setSignResult] = useState('');
+  const canTransferOnCurrentChain = ALLOW_MAINNET || isAllowedTestnetChain(chainId);
 
   async function onSignTransaction() {
     try {
-      setSignResult('Sending transaction...');
+      setSignResult('Checking network...');
       const cid = await adapter.network();
+      if (!ALLOW_MAINNET && !isAllowedTestnetChain(cid)) {
+        setSignResult(`Blocked: chain ${formatChainLabel(cid)} is not on the testnet allowlist. Switch to a testnet before sending a transaction.`);
+        return;
+      }
+      setSignResult('Sending transaction...');
       const tx: Transaction = {
         from: adapter.address as Address,
         to: receiver as Address,
@@ -406,7 +462,11 @@ const SectionSign = memo(function SectionSign({ adapter, connected, supportsSend
       </SectionButton>
       <SectionButton onClick={onSignTypedData}>Sign Typed Data</SectionButton>
       <DarkInput placeholder="Receiver Address" disableUnderline value={receiver} onChange={(e) => setReceiver(e.target.value)} />
-      <SectionButton disabled={!connected || !receiver || !supportsSendTransaction} onClick={onSignTransaction}>
+      <Typography sx={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }}>
+        Transfer preview: 11 wei (+ gas fee) on {formatChainLabel(chainId)} to {receiver || '—'}. Use a dedicated testnet wallet.
+        {connected && !canTransferOnCurrentChain ? ' Switch to an allowlisted testnet to enable Transfer.' : ''}
+      </Typography>
+      <SectionButton disabled={!connected || !receiver || !supportsSendTransaction || !canTransferOnCurrentChain} onClick={onSignTransaction}>
         Transfer
       </SectionButton>
       {signResult && (
@@ -432,40 +492,47 @@ const SectionSign = memo(function SectionSign({ adapter, connected, supportsSend
 
 // ─── Section: Ledger Sign Transaction ────────────────────────────────────────
 
-const SectionLedgerSignTransaction = memo(function SectionLedgerSignTransaction({ adapter, connected }: { adapter: Adapter; connected: boolean }) {
+const SectionLedgerSignTransaction = memo(function SectionLedgerSignTransaction({ adapter, connected, chainId }: { adapter: Adapter; connected: boolean; chainId: string }) {
   const [result, setResult] = useState('');
+  const isTestnet = isAllowedTestnetChain(chainId);
 
   const onSign = useCallback(
     async (useEip1559: boolean) => {
       try {
-        setResult('Please review and approve the transaction on your Ledger device...');
-        // Follow the adapter's current chain (updated by switchChain), same as the
-        // other EVM wallets in this demo. network() returns a hex chainId.
+        // Follow the adapter's current chain (updated by switchChain), restricted to an explicit
+        // testnet allowlist so the default 0x1 mainnet chain can never be signed accidentally.
         const cid = await adapter.network();
-        const chainId = Number(cid);
+        if (!isAllowedTestnetChain(cid)) {
+          setResult(`Blocked: current chain ${formatChainLabel(cid)} is not on the testnet allowlist. Use Switch Chain to select a supported testnet (e.g. Ethereum Sepolia 0xaa36a7) before signing.`);
+          return;
+        }
+        if (!adapter.address) {
+          setResult('Error: Ledger wallet is not connected.');
+          return;
+        }
+        setResult('Please review and approve the 0-value self-transfer transaction on your Ledger device...');
+        const numericChainId = Number.parseInt(normalizeChainId(cid), 16);
         const base = {
-          // Placeholder recipient — nothing is broadcast, so any valid address
-          // works. Using the well-known burn address to make that explicit.
-          to: '0x000000000000000000000000000000000000dEaD',
-          value: '0x2386f26fc10000', // 0.01 ETH
+          // Send 0 ETH to the connected Ledger address itself so even if a signed
+          // payload were ever rebroadcast on the testnet, no funds leave the account.
+          to: adapter.address,
+          value: '0x0',
           data: '0x',
           nonce: 0,
           gasLimit: '0x5208',
-          chainId,
+          chainId: numericChainId,
         };
         const ledgerAdapter = adapter as LedgerEvmAdapter;
         const signedRaw = await ledgerAdapter.signTransaction(useEip1559 ? { ...base, maxFeePerGas: '0x77359400', maxPriorityFeePerGas: '0x3b9aca00' } : { ...base, gasPrice: '0x77359400' });
-        // Offline verification: recover the sender from the signed raw tx.
-        // If it equals the Ledger address, serialization + signing + signature
-        // reassembly are all correct. Nothing is broadcast.
+        // Offline verification: recover the sender from the signed raw tx without
+        // logging or exposing the raw signed transaction payload.
         const recovered = ethers.Transaction.from(signedRaw).from || '';
-        const ok = recovered.toLowerCase() === (adapter.address || '').toLowerCase();
-        console.log('Ledger signed raw tx:', signedRaw);
+        const ok = recovered.toLowerCase() === adapter.address.toLowerCase();
         console.log('Recovered sender:', recovered, '— expected:', adapter.address, '— match:', ok);
         setResult(
-          `${useEip1559 ? 'EIP-1559' : 'Legacy'} tx signed.\nRecovered sender: ${recovered}\nLedger address: ${adapter.address}\nMatch: ${
+          `${useEip1559 ? 'EIP-1559' : 'Legacy'} tx signed on ${formatChainLabel(cid)} (0 ETH to self).\nRecovered sender: ${recovered}\nLedger address: ${adapter.address}\nMatch: ${
             ok ? '✅ YES — signature is valid' : '❌ NO — signature is broken'
-          }\nRaw tx logged to console.`
+          }\nNothing was broadcast and the raw signed tx was not logged.`
         );
       } catch (e: any) {
         setResult(`Error: ${e?.message || e}`);
@@ -477,16 +544,22 @@ const SectionLedgerSignTransaction = memo(function SectionLedgerSignTransaction(
   return (
     <SectionCard background="linear-gradient(210deg, #41B7E9 -1.29%, #07094C 40%, #07094C 75%, #4643DF 98.71%)">
       <Typography variant="h6" fontWeight={700} color="white">
-        Ledger Sign Transaction (offline verify)
+        Ledger Sign Transaction (testnet offline verify)
       </Typography>
-      <Typography sx={{ color: 'rgba(255,255,255,0.75)', fontSize: 12 }}>
-        Signs a transaction on the device using the current chain (use Switch Chain to change it), then recovers the sender address locally. Nothing is broadcast, no funds needed.
+      <Typography sx={{ color: 'rgba(255,255,255,0.8)', fontSize: 12 }}>
+        Prefer Sign Message or Sign Typed Data first. Transaction signing is restricted to allowlisted testnets, signs a 0 ETH self-transfer to your own address, verifies the signature locally, and
+        never logs the raw signed transaction.
       </Typography>
-      <SectionButton disabled={!connected} onClick={() => onSign(true)}>
-        Sign EIP-1559 Tx
+      {connected && !isTestnet && (
+        <Alert severity="warning" sx={{ fontSize: 12 }}>
+          Current chain is {formatChainLabel(chainId)}. Switch to an allowlisted testnet in Switch Chain before signing a transaction.
+        </Alert>
+      )}
+      <SectionButton disabled={!connected || !isTestnet} onClick={() => onSign(true)}>
+        Sign EIP-1559 Tx (0 ETH to self)
       </SectionButton>
-      <SectionButton disabled={!connected} onClick={() => onSign(false)}>
-        Sign Legacy Tx
+      <SectionButton disabled={!connected || !isTestnet} onClick={() => onSign(false)}>
+        Sign Legacy Tx (0 ETH to self)
       </SectionButton>
       {result && <Typography sx={{ color: 'white', fontSize: 12, wordBreak: 'break-all', whiteSpace: 'pre-wrap' }}>{result}</Typography>}
     </SectionCard>
@@ -495,7 +568,7 @@ const SectionLedgerSignTransaction = memo(function SectionLedgerSignTransaction(
 
 // ─── Section: Smart Contract ─────────────────────────────────────────────────
 
-const SectionTriggerContract = function ({ adapter, connected, supportsSendTransaction }: { adapter: Adapter; connected: boolean; supportsSendTransaction: boolean }) {
+const SectionTriggerContract = function ({ adapter, connected, chainId, supportsSendTransaction }: { adapter: Adapter; connected: boolean; chainId: string; supportsSendTransaction: boolean }) {
   const [number, setNumber] = useState('0');
   const [contractAddress, setContractAddress] = useState('');
   const defaultByteCode =
@@ -503,16 +576,22 @@ const SectionTriggerContract = function ({ adapter, connected, supportsSendTrans
   const [deployData, setDeployData] = useState(defaultByteCode);
   const [toAddressOption, setToAddressOption] = useState<'none' | 'zero'>('none');
   const [contractResult, setContractResult] = useState('');
+  const canSendOnCurrentChain = ALLOW_MAINNET || isAllowedTestnetChain(chainId);
 
   async function deployContract() {
     try {
-      setContractResult('Deploying contract...');
+      setContractResult('Checking network...');
       const provider1 = await adapter.getProvider();
       if (!provider1) {
         setContractResult('Error: Provider not found');
         return;
       }
       const cid = await adapter.network();
+      if (!ALLOW_MAINNET && !isAllowedTestnetChain(cid)) {
+        setContractResult(`Blocked: chain ${formatChainLabel(cid)} is not on the testnet allowlist. Switch to a testnet before deploying.`);
+        return;
+      }
+      setContractResult('Deploying contract...');
       const baseDeployTx: EIP1559Transaction = {
         from: adapter.address as Address,
         ...(toAddressOption === 'zero' ? { to: '0x0000000000000000000000000000000000000000' as Address } : {}),
@@ -530,6 +609,12 @@ const SectionTriggerContract = function ({ adapter, connected, supportsSendTrans
 
   async function triggerContract() {
     try {
+      setContractResult('Checking network...');
+      const cid = await adapter.network();
+      if (!ALLOW_MAINNET && !isAllowedTestnetChain(cid)) {
+        setContractResult(`Blocked: chain ${formatChainLabel(cid)} is not on the testnet allowlist. Switch to a testnet before calling a contract.`);
+        return;
+      }
       setContractResult('Storing number...');
       const selector = `${keccak256(toUtf8Bytes('store(uint256)')).slice(0, 10)}`;
       const param1 = Number(number).toString(16).padStart(64, '0');
@@ -538,6 +623,9 @@ const SectionTriggerContract = function ({ adapter, connected, supportsSendTrans
         to: contractAddress as Address,
         data: (selector + param1) as Hex,
         gas: '0x19023' as Quantity,
+        // Bind the transaction to the chain checked above, so a wallet that switched chains
+        // in the meantime rejects it instead of sending it on another network.
+        chainId: cid as Quantity,
       };
       const result = await adapter.sendTransaction(tx);
       console.log('signedTransaction', result);
@@ -587,12 +675,16 @@ const SectionTriggerContract = function ({ adapter, connected, supportsSendTrans
         <MenuItem value="none">No 'to' address (Default)</MenuItem>
         <MenuItem value="zero">Include 'to' address (0x0000...0000)</MenuItem>
       </Select>
-      <SectionButton disabled={!connected || !supportsSendTransaction} onClick={deployContract}>
+      <Typography sx={{ color: 'rgba(255,255,255,0.85)', fontSize: 12 }}>
+        Contract actions send on-chain transactions on {formatChainLabel(chainId)} and incur gas fees. Use a dedicated testnet wallet.
+        {connected && !canSendOnCurrentChain ? ' Switch to an allowlisted testnet to deploy or write.' : ''}
+      </Typography>
+      <SectionButton disabled={!connected || !supportsSendTransaction || !canSendOnCurrentChain} onClick={deployContract}>
         Deploy Contract
       </SectionButton>
       <DarkInput placeholder="Contract Address" disableUnderline value={contractAddress} onChange={(e) => setContractAddress(e.target.value)} />
       <DarkInput placeholder="Number" disableUnderline value={number} onChange={(e) => setNumber(e.target.value)} />
-      <SectionButton disabled={!connected || !contractAddress || !supportsSendTransaction} onClick={triggerContract}>
+      <SectionButton disabled={!connected || !contractAddress || !supportsSendTransaction || !canSendOnCurrentChain} onClick={triggerContract}>
         Store Number
       </SectionButton>
       <SectionButton disabled={!connected || !contractAddress || !supportsSendTransaction} onClick={readContract}>
@@ -622,7 +714,8 @@ const SectionTriggerContract = function ({ adapter, connected, supportsSendTrans
 // ─── Section: Switch Chain ────────────────────────────────────────────────────
 
 const SectionSwitchChain = memo(function SectionSwitchChain({ adapter, connected }: { adapter: Adapter; connected: boolean }) {
-  const [selectedChainId, setSelectedChainId] = useState<`0x${string}`>('0x1');
+  const availableChains = ALLOW_MAINNET ? [...EVM_TESTNET_CHAINS, ...EVM_MAINNET_CHAINS] : EVM_TESTNET_CHAINS;
+  const [selectedChainId, setSelectedChainId] = useState<`0x${string}`>('0xaa36a7');
   return (
     <SectionCard background="linear-gradient(45deg, rgba(65, 183, 233, 0.75), rgba(70, 67, 223, 0.95))">
       <Typography variant="h6" fontWeight={700} color="white">
@@ -641,15 +734,11 @@ const SectionSwitchChain = memo(function SectionSwitchChain({ adapter, connected
           '& .MuiSvgIcon-root': { color: 'white' },
         }}
       >
-        <MenuItem value="0x1">Ethereum Mainnet</MenuItem>
-        <MenuItem value="0x38">BSC Mainnet</MenuItem>
-        <MenuItem value="0x61">BSC Testnet</MenuItem>
-        <MenuItem value="0x2105">Base Mainnet</MenuItem>
-        <MenuItem value="0xc7">BitTorrent Chain Mainnet</MenuItem>
-        <MenuItem value="0x405">BitTorrent Chain Donau</MenuItem>
-        <MenuItem value="0xa4b1">Arbitrum One</MenuItem>
-        <MenuItem value="0x5aff">Oasis Sapphire Testnet</MenuItem>
-        <MenuItem value="0x539">Localhost Test</MenuItem>
+        {availableChains.map((c) => (
+          <MenuItem value={c.chainId} key={c.chainId}>
+            {c.name} ({c.chainId})
+          </MenuItem>
+        ))}
       </Select>
       <SectionButton disabled={!connected} onClick={() => adapter.switchChain(selectedChainId).catch((e) => console.error('switchChain error:', e))}>
         Switch to {selectedChainId}

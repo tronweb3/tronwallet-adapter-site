@@ -2,7 +2,7 @@ import React from 'react';
 import { styled } from '@mui/material/styles';
 import AdapterSelect from './components/AdapterSelect';
 import ConnectionState from './components/ConnectionState';
-import { Box, Button, Typography } from '@mui/material';
+import { Alert, Box, Button, Typography } from '@mui/material';
 import LinkIcon from './components/ConnectedIcon';
 import LinkOffIcon from './components/DisconnectedIcon';
 import { useWallet } from './components/WalletProvider';
@@ -68,6 +68,9 @@ const TronAdapterDemo: React.FC = () => {
   return (
     <Box sx={{ paddingTop: '80px', '@media (max-width: 780px)': { paddingTop: '50px' } }}>
       <Title>Tron Wallet Adapter</Title>
+      <Box sx={{ maxWidth: '1200px', margin: '0 auto 12px', px: 1 }}>
+        <Alert severity="warning">Demo environment: always use a dedicated testnet wallet with test funds. Ensure your wallet network matches the selected TronWeb node before transferring.</Alert>
+      </Box>
       <MainContent>
         <BasicInfoWrap>
           <AdapterSelect />

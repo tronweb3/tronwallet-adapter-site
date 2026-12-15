@@ -5,7 +5,7 @@ import SuccessIcon from './SuccessIcon';
 import ErrorIcon from './ErrorIcon';
 import { useWallet } from './WalletProvider';
 import { CHAIN_ID, TRONSCAN_URL } from '../config';
-import { tronWeb, TRONWEB_NETWORKS, getTronWebNetwork, setTronWebNetwork, type TronWebNetwork } from '../tronweb';
+import { ALLOW_MAINNET, AVAILABLE_TRONWEB_NETWORKS, TRONWEB_NETWORK_CHAIN_IDS, tronWeb, TRONWEB_NETWORKS, getTronWebNetwork, setTronWebNetwork, type TronWebNetwork } from '../tronweb';
 import CloseRoundedIcon from '@mui/icons-material/CloseRounded';
 
 export const UsageBox = styled(Box)(({ background }: { background: string }) => ({
@@ -175,10 +175,16 @@ export default function SignUsage() {
   const [typedDataError, setTypedDataError] = useState('');
   const [chainIdAsString, setChainIdAsString] = useState(false);
   const [network, setNetwork] = useState<TronWebNetwork>(getTronWebNetwork);
+  const [transferError, setTransferError] = useState('');
   const onNetworkChange = (value: TronWebNetwork) => {
     setTronWebNetwork(value);
     setNetwork(value);
+    setTransferError('');
   };
+  const expectedChainId = TRONWEB_NETWORK_CHAIN_IDS[network];
+  const walletChainId = connectionState.chainId?.toLowerCase() || '';
+  const isNetworkMismatch = !!walletChainId && walletChainId !== expectedChainId.toLowerCase();
+  const isWalletMainnetBlocked = !ALLOW_MAINNET && walletChainId === CHAIN_ID.Mainnet.toLowerCase();
   // Once the user touches the TypedData input, stop overwriting it with the generated defaults.
   const typedDataTouched = useRef(false);
   const onClearTypedData = () => {
@@ -248,20 +254,62 @@ export default function SignUsage() {
     }
   };
   const onTransfer = async () => {
+    setTransferError('');
     if (!adapter || !receiver) {
-      console.error('Please select wallet and input the receiver address');
+      setTransferError('Please select a wallet and enter a receiver address.');
       return;
     }
-    const transaction = await tronWeb.transactionBuilder.sendTrx(receiver, tronWeb.toSun(0.000001) as unknown as number, adapter.address || '');
+    if (!ALLOW_MAINNET && network === 'Mainnet') {
+      setTransferError('Mainnet transfers are disabled by default in this demo. Switch to Nile or Shasta testnet.');
+      return;
+    }
+    let activeWalletChainId = connectionState.chainId;
+    try {
+      const adapterWithNetwork = adapter as unknown as { network?: () => Promise<{ chainId?: string }> };
+      if (typeof adapterWithNetwork.network === 'function') {
+        const net = await adapterWithNetwork.network();
+        if (net?.chainId) {
+          activeWalletChainId = net.chainId;
+        }
+      }
+    } catch (e) {
+      console.warn('[DevDemo] Could not query wallet network before transfer:', e);
+    }
+    if (!ALLOW_MAINNET && activeWalletChainId?.toLowerCase() === CHAIN_ID.Mainnet.toLowerCase()) {
+      setTransferError('Blocked: wallet is connected to TRON Mainnet. Switch your wallet to Nile or Shasta testnet.');
+      return;
+    }
+    if (activeWalletChainId && activeWalletChainId.toLowerCase() !== expectedChainId.toLowerCase()) {
+      setTransferError(
+        `Network mismatch: wallet is on ${activeWalletChainId}, but TronWeb node is set to ${network} (${expectedChainId}). Switch either the wallet or the TronWeb node so they match.`
+      );
+      return;
+    }
+    let transaction;
+    try {
+      transaction = await tronWeb.transactionBuilder.sendTrx(receiver, tronWeb.toSun(0.000001) as unknown as number, adapter.address || '');
+    } catch (e) {
+      console.error('[DevDemo] Failed to build transfer transaction:', e);
+      setTransferError(`Failed to build the transaction on ${network}: ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
     let signedTransaction: any;
     try {
       signedTransaction = await adapter.signTransaction(transaction);
     } catch (e) {
       console.log(e);
+      setTransferError(`Signing was rejected or failed: ${e instanceof Error ? e.message : String(e)}`);
       return;
     }
-    const res = await tronWeb.trx.sendRawTransaction(signedTransaction);
-    setSuccess(res.result);
+    let res;
+    try {
+      res = await tronWeb.trx.sendRawTransaction(signedTransaction);
+    } catch (e) {
+      console.error('[DevDemo] Failed to broadcast transfer transaction:', e);
+      setTransferError(`Failed to broadcast the transaction on ${network}: ${e instanceof Error ? e.message : String(e)}`);
+      return;
+    }
+    setSuccess(!!res?.result);
     setOpen(true);
     setTitle('Transfer');
   };
@@ -393,15 +441,28 @@ export default function SignUsage() {
         Sign TypedData (TIP-712)
       </Button>
       <NetworkSelect value={network} onChange={(e) => onNetworkChange(e.target.value as TronWebNetwork)} aria-label="TronWeb network">
-        {(Object.keys(TRONWEB_NETWORKS) as TronWebNetwork[]).map((n) => (
+        {AVAILABLE_TRONWEB_NETWORKS.map((n) => (
           <option key={n} value={n} style={{ color: '#000' }}>
             TronWeb: {n}
           </option>
         ))}
       </NetworkSelect>
-      <NetworkHint>fullNode: {TRONWEB_NETWORKS[network]}</NetworkHint>
+      <NetworkHint>
+        fullNode: {TRONWEB_NETWORKS[network]} ({expectedChainId})
+      </NetworkHint>
+      <NetworkHint>
+        Transfer preview: 0.000001 TRX (+ bandwidth/fee) on {network} to {receiver || '—'}. Use a dedicated testnet wallet.
+      </NetworkHint>
+      {(isNetworkMismatch || isWalletMainnetBlocked || transferError) && (
+        <TypedDataErrorText style={{ marginTop: '8px', marginBottom: '4px' }}>
+          {transferError ||
+            (isWalletMainnetBlocked
+              ? 'Wallet is on TRON Mainnet, which is disabled by default. Switch to Nile or Shasta testnet.'
+              : `Wallet chain (${connectionState.chainId}) does not match selected TronWeb node (${network}: ${expectedChainId}).`)}
+        </TypedDataErrorText>
+      )}
       <MessageInput marginTop="10px" placeholder="Receiver Address" disableUnderline={!isReceiverError} value={receiver} onChange={(e) => setReceiver(e.target.value)} error={isReceiverError} />
-      <Button disabled={!connectionState.connected || isReceiverError} onClick={onTransfer}>
+      <Button disabled={!connectionState.connected || !receiver || isReceiverError || isNetworkMismatch || isWalletMainnetBlocked} onClick={onTransfer}>
         Transfer
       </Button>
       <InformAlert open={open} autoHideDuration={6000} anchorOrigin={{ vertical: 'top', horizontal: 'right' }}>

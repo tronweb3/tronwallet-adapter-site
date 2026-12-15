@@ -20,7 +20,7 @@ import {
     TextField,
 } from '@mui/material';
 import { TronLinkAdapter } from '@tronweb3/tronwallet-adapters';
-import { tronWeb } from './api/tronweb';
+import { tronWeb } from '../lib/tronweb';
 import { Button } from '@tronweb3/tronwallet-adapter-react-ui';
 const rows = [
     { name: 'Connect Button', reactUI: WalletConnectButton },
@@ -86,12 +86,41 @@ function Profile() {
     );
 }
 
+const NILE_CHAIN_ID = '0xcd8690dc';
+
+/**
+ * The demo builds transfers on the Nile node, so ask the wallet which network it is on right
+ * before signing. Returns an error message when the transfer must not continue.
+ */
+async function checkWalletOnNile(adapter: unknown): Promise<string> {
+    let chainId = '';
+    try {
+        const network = await (adapter as { network?: () => Promise<{ chainId?: string }> } | undefined)?.network?.();
+        chainId = network?.chainId || '';
+    } catch (e) {
+        console.warn('Could not read the wallet network:', e);
+    }
+    if (chainId && chainId.toLowerCase() !== NILE_CHAIN_ID) {
+        return `Network mismatch: wallet is on ${chainId}, but this demo sends on Nile testnet (${NILE_CHAIN_ID}). Switch your wallet to Nile first.`;
+    }
+    if (
+        !chainId &&
+        !window.confirm(
+            `Could not read the wallet's network. This transfer is built on Nile testnet (${NILE_CHAIN_ID}) and is only valid there. Make sure your wallet is on Nile, then press OK to continue.`
+        )
+    ) {
+        return 'Transfer cancelled: wallet network could not be verified.';
+    }
+    return '';
+}
+
 function SignDemo() {
-    const { signMessage, signTransaction, address } = useWallet();
+    const { signMessage, signTransaction, address, wallet } = useWallet();
     const [message, setMessage] = useState('');
     const [signedMessage, setSignedMessage] = useState('');
     const [receiver, setReceiver] = useState('');
     const [open, setOpen] = useState(false);
+    const [transferError, setTransferError] = useState('');
 
     async function onSignMessage() {
         const res = await signMessage(message);
@@ -99,13 +128,29 @@ function SignDemo() {
     }
 
     async function onSignTransaction() {
-        const transaction = await tronWeb.transactionBuilder.sendTrx(receiver, tronWeb.toSun(0.000001), address);
-        console.log(transaction);
-
-        const signedTransaction = await signTransaction(transaction);
-        // const signedTransaction = await tronWeb.trx.sign(transaction);
-        const res = await tronWeb.trx.sendRawTransaction(signedTransaction);
-        setOpen(true);
+        setOpen(false);
+        setTransferError('');
+        const blocked = await checkWalletOnNile(wallet?.adapter);
+        if (blocked) {
+            setTransferError(blocked);
+            return;
+        }
+        try {
+            const transaction = await tronWeb.transactionBuilder.sendTrx(
+                receiver,
+                tronWeb.toSun(0.000001),
+                address || ''
+            );
+            const signedTransaction = await signTransaction(transaction);
+            const res = await tronWeb.trx.sendRawTransaction(signedTransaction);
+            if (res?.result) {
+                setOpen(true);
+            } else {
+                setTransferError('Transfer failed: the node rejected the transaction.');
+            }
+        } catch (e) {
+            setTransferError(`Transfer failed: ${e instanceof Error ? e.message : String(e)}`);
+        }
     }
     return (
         <div>
@@ -132,9 +177,15 @@ function SignDemo() {
                 placeholder="input receiver address"
             ></TextField>
             <p style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', wordBreak: 'break-all' }}>
-                You can transfer 0.1 Trx to &nbsp;<i>{receiver}</i>&nbsp;by click the button.
+                Transfer preview: 0.000001 TRX (+ bandwidth/fee) on Nile testnet to &nbsp;<i>{receiver || '—'}</i>. Use
+                a dedicated testnet wallet.
             </p>
             <Button onClick={onSignTransaction}>Transfer</Button>
+            {!!transferError && (
+                <Alert onClose={() => setTransferError('')} severity="error" sx={{ width: '100%', marginTop: 1 }}>
+                    {transferError}
+                </Alert>
+            )}
             {open && (
                 <Alert onClose={() => setOpen(false)} severity="success" sx={{ width: '100%', marginTop: 1 }}>
                     Success! You can confirm your transfer on{' '}

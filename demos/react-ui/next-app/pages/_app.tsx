@@ -1,6 +1,7 @@
 'use client';
 import '../styles/globals.css';
 import type { AppProps } from 'next/app';
+import Head from 'next/head';
 import type { Adapter, WalletError } from '@tronweb3/tronwallet-abstract-adapter';
 import { WalletDisconnectedError, WalletNotFoundError } from '@tronweb3/tronwallet-abstract-adapter';
 // @ts-ignore
@@ -61,6 +62,9 @@ export default function App({ Component, pageProps }: AppProps) {
      */
     return (
         <WalletProvider onError={onError} adapters={adapters} disableAutoConnectOnLoad={true}>
+            <Head>
+                <title>TronWallet Adapter React UI Demo (Next.js)</title>
+            </Head>
             <WalletModalProvider>
                 <Component {...pageProps} />
             </WalletModalProvider>

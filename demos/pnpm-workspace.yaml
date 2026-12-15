@@ -5,7 +5,8 @@ packages:
     - 'vue-ui/*'
 strictPeerDependencies: false
 allowBuilds:
-    '@reown/appkit': true
+    # Its postinstall is only a version-check warning; it does not need to run.
+    '@reown/appkit': false
     bufferutil: true
     core-js: true
     esbuild: true
@@ -14,11 +15,14 @@ allowBuilds:
     utf-8-validate: true
 overrides:
     # Security pins, copied from the pnpm-workspace.yaml of tronwallet-adapter
-    minimatch: '10.2.6'
+    minimatch: '^11.0.8'
     postcss: '8.5.23'
-    'ws@>=8.0.0 <8.21.0': '8.21.0'
+    'ws@>=8.0.0 <8.23.0': '^8.23.0'
+    'ws@>=7.0.0 <7.5.14': '^7.5.14'
     'serialize-javascript@<7.1.3': '7.1.3'
-    'vite@>=6.0.0 <6.4.4': '6.4.4'
+    'vite@>=6.0.0 <6.4.6': '^6.4.6'
+    'cross-spawn@>=7.0.0 <7.1.1': '^7.1.1'
+    'terser@>=5.0.0 <5.51.3': '^5.51.3'
     'follow-redirects@>=1.16.0 <1.16.2': '1.16.2'
     'browserslist': '4.28.7'
     tinypool: '^2.2.0'
@@ -43,3 +47,7 @@ overrides:
     '@babel/cli>chokidar': '4.0.3'
     'zod@<4.6.6': '4.6.6'
     '@babel/core@>=7.0.0 <7.29.6': '7.29.6'
+    # Moved from the demos' package.json files, where pnpm ignores overrides/resolutions.
+    lodash: '4.18.1'
+    lodash-es: '4.18.1'
+    '@types/react': '18.3.3'

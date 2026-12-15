@@ -16,12 +16,16 @@ Demo applications for [tronwallet-adapter](https://github.com/tronweb3/tronwalle
 
 The demos install the published `@tronweb3/*` adapter packages from npm.
 
-1. In this folder, run `nvm use` and then `pnpm install`.
+1. In this folder, run `nvm use` and then `pnpm install --frozen-lockfile`.
 2. Start a demo with the command from the table above.
+
+All Vite dev servers bind to `127.0.0.1` (localhost) by default. To expose a dev server on your LAN for mobile debugging, pass `-- --host` explicitly (for example, `pnpm dev -- --host`).
+
+All demos default to testnets and should only be used with dedicated testnet wallets and test funds.
 
 `demos/` is a pnpm workspace of its own: run every `pnpm` command from this folder, not from the repository root.
 
-To pick up adapter releases, run `pnpm update`: most demos depend on the `latest` tag. pnpm skips versions published less than 24 hours ago, so a release becomes available to the demos the day after it is published.
+The demos pin exact `@tronweb3/*` versions. To pick up adapter releases, run `pnpm update --latest '@tronweb3/*'`, then review the changes to the `package.json` files and `pnpm-lock.yaml`. pnpm skips versions published less than 24 hours ago, so a release becomes available to the demos the day after it is published.
 
 ## Testing unreleased adapter changes
 
@@ -46,6 +50,14 @@ cp vue-ui/vite-app/.env.example vue-ui/vite-app/.env
 ```
 
 `.env` files are gitignored; never commit them.
+
+Because the WalletConnect project ID is bundled into client-side code, always configure allowed origins in the [Reown Dashboard (domain allowlist)](https://docs.reown.com/cloud/relay) before deploying any demo publicly.
+
+The UI component stylesheets (`@tronweb3/tronwallet-adapter-react-ui/style.css` and `@tronweb3/tronwallet-adapter-vue-ui/style.css`) `@import` the DM Sans font from Google Fonts, and `dev-demo/index.html` loads Roboto and Wix Madefor Display from there too, so every demo sends visitors' requests to Google. If a public deployment must not contact third parties, self-host the fonts and override those imports; the stylesheet import itself has to change in the `tronwallet-adapter` packages.
+
+## Third-Party Notices
+
+The demos include dependencies subject to additional license terms (including `@reown/appkit` and `@walletconnect/core`). See [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md) for required copyright notices and license copies.
 
 ## cdn-demo
 

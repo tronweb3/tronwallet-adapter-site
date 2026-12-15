@@ -52,7 +52,6 @@ export default function WalletProvider({ children }: PropsWithChildren) {
         useWalletConnectWhenWalletNotFound: true,
         walletConnectConfig: walletconnectConfig,
         onWalletConnectUri: (uri: string) => {
-          console.log('[DevDemo] Binance fallback WalletConnect URI:', uri);
           setWalletConnectUriRef.current(uri);
           setQrModalOpenRef.current(true);
         },

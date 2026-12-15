@@ -13,6 +13,10 @@ python3 -m http.server 8080
 
 Open http://localhost:8080/tron/ for the TRON adapters or http://localhost:8080/evm/ for the EVM adapters.
 
+> **Safety notes:**
+> - Always use a dedicated testnet wallet and test funds. Both demos restrict transfers to allowlisted testnets by default.
+> - Dependencies (`vue`, `tronweb`, and `@tronweb3/*`) are loaded locally from `node_modules` where possible. If you load any third-party script from an external CDN in your own deployment, pin exact versions and verify Subresource Integrity (SRI) or self-host the bundle.
+
 ## Usage in your own page
 
 1. Install the adapter package(s) you need — either individual adapter packages (as used in [`tron/index.html`](./tron/index.html) and [`evm/index.html`](./evm/index.html)) or the all-in-one `@tronweb3/tronwallet-adapters` bundle:

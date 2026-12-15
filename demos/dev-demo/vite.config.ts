@@ -1,6 +1,6 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
-import { readFileSync, writeFileSync } from 'fs';
+import { readFileSync } from 'fs';
 import { resolve } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -56,12 +56,6 @@ function mockSecurityConfigPlugin() {
         });
       }
     },
-    writeBundle(options: { dir?: string }) {
-      const outDir = options.dir ?? 'dist';
-      for (const [urlPath, filePath] of Object.entries(routes)) {
-        writeFileSync(resolve(outDir, urlPath.slice(1)), readFileSync(filePath, 'utf-8'));
-      }
-    },
   };
 }
 
@@ -72,7 +66,7 @@ export default defineConfig({
   // tronwallet-adapter build (see demos/README.md).
   resolve: { dedupe: ['react', 'react-dom'] },
   server: {
-    host: '0.0.0.0',
+    host: '127.0.0.1',
     port: 3003,
   },
   build: {

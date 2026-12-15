@@ -3,6 +3,7 @@ import { Button, MenuItem, Select, styled, Typography } from '@mui/material';
 import { UsageBox, UsageTitle } from './SignUsage';
 import { useState } from 'react';
 import { CHAIN_ID } from '../config';
+import { ALLOW_MAINNET } from '../tronweb';
 import { useWallet } from './WalletProvider';
 import { Button as CustomButton } from './common';
 import type { WalletConnectAdapter } from '@tronweb3/tronwallet-adapters';
@@ -73,7 +74,9 @@ const menuProps = {
   },
 };
 
-const Items = (Object.keys(CHAIN_ID) as Array<keyof typeof CHAIN_ID>).map((key) => (
+const AVAILABLE_CHAINS = (Object.keys(CHAIN_ID) as Array<keyof typeof CHAIN_ID>).filter((key) => ALLOW_MAINNET || key !== 'Mainnet');
+
+const Items = AVAILABLE_CHAINS.map((key) => (
   <MenuItem value={CHAIN_ID[key]} key={key}>
     {key}
   </MenuItem>
